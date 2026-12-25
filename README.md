@@ -55,6 +55,16 @@ edgeboard build ../RunACCM2025 -j 4
 
 补采先核对本地清单、板端固件和 glibc，再把缺少的 ARM64 动态库按加载名称放入 SDK 的 sysroot/usr/lib，更新校验清单。此操作不修改板卡。多次执行只会补缺。若板端自身也缺库，请先检查原始镜像和运行环境。修复后重新导出供其他队员使用。
 
+### WSL 提示 No route to host
+
+先确认板卡有电、当前 IP 正确，电脑和板卡之间网络可达。在 Windows PowerShell 用 `Test-NetConnection 192.168.31.200 -Port 22` 对比 Windows 与 WSL 的连接结果，地址换成板卡当前 IP。如果两边都不通，先从路由器的设备列表或板端控制台确认地址。网络恢复后重新执行 repair，成功后再 build。
+
+如果 Windows 能通过 MobaXterm 登录而 WSL 无法访问，可通过 SFTP 或 U 盘离线补采。
+
+1. 把 [export-ppnc.sh](scripts/export-ppnc.sh) 复制到板端用户主目录。在板端执行 `sh ~/export-ppnc.sh`。脚本会在用户主目录新建一个独立目录，复制 PPNC 的依赖及板卡信息，无需 sudo。
+2. 将脚本输出的整个目录复制到电脑，例如放入 Windows 的 C:\Temp。保持其中的 board.txt 和库文件名不变。
+3. 在 WSL 执行 `./bin/edgeboard sdk repair --from-dir /mnt/c/Temp/edgeboard-ppnc.XXXXXX`，替换为实际目录名。成功后继续构建。
+
 ## 路线 B · 在另一台电脑离线编译
 
 复制本仓库代码和导出的压缩包。使用相同的 x86_64 Ubuntu 24.04 基础环境，确保有 Python 3.12 和常规 Linux 系统运行库。导入会执行包内编译器，**仅导入可信包**。清单用于发现内容损坏，不验证发布者身份。

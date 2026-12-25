@@ -54,7 +54,12 @@ def rsync_shell():
 
 def remote(machine, command, capture=True):
     result = subprocess.run(["ssh", *_control.get(), "-o", "ConnectTimeout=8", host(machine), command],
-                            check=True, text=True, stdout=subprocess.PIPE if capture else None)
+                            text=True, stdout=subprocess.PIPE if capture else None)
+    if result.returncode == 255:
+        raise ValueError(f"SSH 连接 {machine} 失败，详情见上方。请核对板卡 IP、网络和登录信息。"
+                         "如 WSL 无法访问板卡，可用 sdk repair --from-dir 离线补采。")
+    if result.returncode != 0:
+        raise ValueError(f"{machine} 上的命令执行失败，退出码 {result.returncode}")
     return result.stdout.strip() if capture else None
 
 

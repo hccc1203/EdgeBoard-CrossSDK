@@ -23,7 +23,10 @@ def parser():
     create.add_argument("--name", default="w23.08.3", type=store.name)
     create.add_argument("--include", action="append", default=[], help="额外的板端开发目录，可重复")
     sdk.add_parser("list")
-    sdk.add_parser("repair", help="只补采 PPNC 缺失的运行库").add_argument("--host", required=True)
+    repair = sdk.add_parser("repair", help="只补采 PPNC 缺失的运行库")
+    origin = repair.add_mutually_exclusive_group(required=True)
+    origin.add_argument("--host", help="user@host 或主机别名")
+    origin.add_argument("--from-dir", type=Path, help="从板端 export-ppnc.sh 导出的目录补采")
     sdk.add_parser("use").add_argument("name")
     remove = sdk.add_parser("remove")
     remove.add_argument("name")
@@ -67,7 +70,7 @@ def manage(args):
                 return store.unpack(args.archive, root)
         print("已安装并启用", store.install(populate, build.probe))
     elif op == "repair":
-        drivers.repair(store.selected(args.sdk), args.host)
+        drivers.repair(store.selected(args.sdk), args.host, offline=args.from_dir)
     elif op == "export":
         root = store.selected(args.name or args.sdk)
         output = args.output or Path(f"edgeboard-sdk-{root.name}-linux-x86_64.tar.xz")

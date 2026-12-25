@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
@@ -24,7 +25,8 @@ def check_ppnc(root):
         provider = next((sysroot / d / name for d in (*build.LIBDIRS, "usr/local/lib/decryption")
                          if (sysroot / d / name).is_file()), None)
         if not provider:
-            raise ValueError(f"PPNC 缺少 {name}，请执行 edgeboard sdk repair --host user@board")
+            raise ValueError(f"PPNC 缺少 {name}，请执行 edgeboard sdk repair --host user@board "
+                             "或 edgeboard sdk repair --from-dir <离线目录>")
         build.arm64(provider)
 
 
@@ -44,13 +46,14 @@ def missing(sysroot, lines):
     return result
 
 
-def supplement(root, machine, meta, *, installed=False):
+def supplement(root, machine, meta, *, installed=False, offline=None):
     sysroot = root / "sysroot"
     if not (sysroot / PPNC).is_file():
         if installed:
             raise ValueError("此 SDK 未采集 PPNC，不能补采其驱动")
         return
-    lines = collect.remote(machine, PROBE).splitlines()
+    report = (offline / "board.txt").read_text() if offline else collect.remote(machine, PROBE)
+    lines = report.splitlines()
     board = collect.parse_board_info(lines[:4])
     for key in ("firmware", "libc"):
         if meta.get(key) not in (None, "local", "unknown", board[key]):
@@ -66,10 +69,17 @@ def supplement(root, machine, meta, *, installed=False):
     print("补采 PPNC 依赖:", ", ".join(libs), flush=True)
     with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
         stage = Path(tmp)
-        sources = [f"{collect.host(machine)}:{path}" for path in libs.values()]
         if len({Path(path).name for path in libs.values()}) != len(libs):
             raise ValueError("板端依赖存在重名文件")
-        subprocess.run(["rsync", *collect.rsync_shell(), "-Lpt", "--", *sources, f"{stage}/"], check=True)
+        if offline:
+            for name, path in libs.items():
+                source = offline / name
+                if source.is_symlink() or not source.is_file():
+                    raise ValueError(f"离线目录缺少普通文件 {name}")
+                shutil.copyfile(source, stage / Path(path).name)
+        else:
+            sources = [f"{collect.host(machine)}:{path}" for path in libs.values()]
+            subprocess.run(["rsync", *collect.rsync_shell(), "-Lpt", "--", *sources, f"{stage}/"], check=True)
         added = []
         try:
             for soname, path in libs.items():
@@ -89,6 +99,6 @@ def supplement(root, machine, meta, *, installed=False):
             raise
 
 
-def repair(root, machine):
-    supplement(root, machine, store.verify(root), installed=True)
+def repair(root, machine, *, offline=None):
+    supplement(root, machine, store.verify(root), installed=True, offline=offline)
     print("SDK 校验完成，可重新执行 edgeboard build")

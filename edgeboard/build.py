@@ -91,6 +91,14 @@ def compile_project(root, source, dest, args=(), jobs=None):
            "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
            *args, f"-DCMAKE_TOOLCHAIN_FILE={root}/cmake/edgeboard-toolchain.cmake"]
     subprocess.run(cmd, check=True, env=env)
+    # Both pkg-config and imported targets occur in existing EdgeBoard projects.
+    # Avoid requiring the board's GPU libraries for non-PPNC examples.
+    from . import drivers
+    if (root / "sysroot" / drivers.PPNC).is_file():
+        with (dest / "build.ninja").open(errors="replace") as ninja:
+            if any(line.lstrip().startswith("LINK_LIBRARIES =") and
+                   re.search(r"(?:-lppnc_runtime\b|/libppnc_runtime\.so\b)", line) for line in ninja):
+                drivers.check_ppnc(root)
     cache = (dest / "CMakeCache.txt").read_text()
     for lang in ("C", "CXX"):
         match = re.search(rf"^CMAKE_{lang}_COMPILER:[^=]+=(.+)$", cache, re.M)

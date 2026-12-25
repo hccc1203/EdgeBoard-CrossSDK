@@ -52,6 +52,24 @@ class DriverTest(unittest.TestCase):
         drivers.repair(self.root, "board")
         self.rsync.assert_called_once()
 
+    def test_offline_repair_no_network(self):
+        offline = self.board / "export"
+        offline.mkdir()
+        (offline / "board.txt").write_text(REPORT)
+        for path in ("usr/lib/libPVROCL.so", "opt/gpu/libvendor.so.1"):
+            (offline / Path(path).name).write_bytes((self.board / path).read_bytes())
+        with patch("edgeboard.collect.remote", side_effect=AssertionError("unexpected SSH")):
+            drivers.repair(self.root, None, offline=offline)
+        self.rsync.assert_not_called()
+        store.verify(self.root)
+        self.assertTrue((self.tree / "usr/lib/libPVROCL.so").is_file())
+
+    def test_incomplete_offline_export_does_not_modify_sdk(self):
+        (self.board / "board.txt").write_text(REPORT)
+        with self.assertRaisesRegex(ValueError, "libPVROCL.so"):
+            drivers.repair(self.root, None, offline=self.board)
+        store.verify(self.root)
+
     def test_wrong_architecture_rolls_back(self):
         (self.board / "opt/gpu/libvendor.so.1").write_bytes(b"invalid")
         with self.assertRaisesRegex(ValueError, "ARM64"):
@@ -79,9 +97,17 @@ class DriverTest(unittest.TestCase):
 
 
 class ConnectionTest(unittest.TestCase):
+    def test_ssh_failure_does_not_dump_remote_script(self):
+        with patch("edgeboard.collect.subprocess.run") as run:
+            run.return_value.returncode = 255
+            with self.assertRaisesRegex(ValueError, "SSH.*board") as error:
+                collect.remote("board", collect.BOARD_PROBE)
+            self.assertNotIn("uname", str(error.exception))
+
     def test_ssh_connection_lifetime(self):
         with collect.connection("board"):
             with patch("edgeboard.collect.subprocess.run") as run:
+                run.return_value.returncode = 0
                 collect.remote("board", "uname -m")
                 args = run.call_args.args[0]
                 socket = args[args.index("-S") + 1]
