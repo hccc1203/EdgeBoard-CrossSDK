@@ -9,3 +9,11 @@ build*/
 .sdk/
 sysroot/
 toolchain/
+model/
+*.onnx
+*.params
+*.ro
+*.pem
+*.key
+*.pfx
+edgeboard-ppnc.*/

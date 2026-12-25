@@ -1,151 +1,99 @@
 # EdgeBoard-CrossSDK
 
-在 x86_64 Linux 上构建 EdgeBoard 的 ARM64 CMake 工程。第一台电脑从板卡采集开发环境，其他队员可以导入同一份 SDK，在断网时编译。
+[![ARM64 CI](https://github.com/hccc1203/EdgeBoard-CrossSDK/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/hccc1203/EdgeBoard-CrossSDK/actions/workflows/test.yml)
+[![Host: Ubuntu 24.04 WSL2](https://img.shields.io/badge/WSL2-Ubuntu_24.04-e95420)](docs/wsl.md)
+[![Target: ARM64 W23.08.3](https://img.shields.io/badge/ARM64-W23.08.3-116b68)](docs/usage.md)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-306998)](docs/wsl.md)
+[![License: Learning and competition only](https://img.shields.io/badge/License-Learning_%26_Competition_Only-80521c)](LICENSE)
 
-**实验版**。已在 x86_64 Ubuntu 24.04 WSL2 交叉编译，并在赛事版 EdgeBoard W23.08.3（Ubuntu 18.04、GCC 7.5、glibc 2.27）上通过基础验收。仓库包含工具代码和示例，不含交叉编译器、厂商库或模型。
+**在电脑上编译智能车 C++ 工程，在 EdgeBoard 上运行。** 首次通过 SSH 从自己的板卡采集开发环境，之后可以断开板卡，在 WSL2 里改代码、编译和链接。需要上车测试时，再上传 ARM64 程序。
 
-## 安装命令行
+在 RunACCM2025 的一次对比中，修改 `standard.cpp` 后重新编译和链接，耗时从 **18.14 秒降至 5.34 秒**。
 
-在 Linux 文件系统（例如 WSL 的 ~/workspace）中保留本仓库。需要 Python 3.12+。以下命令从仓库根目录运行。
+[从零安装 WSL2](docs/wsl.md) · [复制巡线模板](templates/smartcar/README.md) · [接入已有工程](docs/usage.md) · [提交问题](https://github.com/hccc1203/EdgeBoard-CrossSDK/issues/new/choose)
+
+> 本项目仅供学生、教学实验室及指导教师在[许可范围](LICENSE)内学习、教学和参加竞赛。禁止未经授权的商业使用。仓库提供源码和示例，交叉工具链、厂商库和模型需自行取得。
+
+## 第一次使用
+
+| 你的情况 | 从这里开始 |
+| --- | --- |
+| 只有一台 Windows 电脑和一块板卡 | [安装 Ubuntu、连接板卡、下载工具链](docs/wsl.md) |
+| 实验室已有可信且获准使用的 SDK 包 | [离线导入](docs/usage.md#离线导入) |
+| 已有能在板卡上编译的 CMake 工程 | [处理编译参数与依赖搜索路径](docs/usage.md#接入自己的项目) |
+| 想从一个能运行的智能车例子开始 | [单行巡线：模拟输入与可选摄像头](templates/smartcar/README.md) |
+
+已有 x86_64 Ubuntu 24.04、能原生编译的赛事版板卡和 [Linaro 7.5 工具链压缩包](docs/wsl.md)时，在电脑终端执行以下命令。将板卡地址和工具链路径换成自己的值。`--deps` 会通过 sudo apt-get 安装 Ubuntu 系统依赖。
 
 ```bash
-./install.sh
-export PATH="$HOME/.local/bin:$PATH"
-edgeboard --help
-```
-
-安装脚本仅在 ~/.local/bin 创建指向本仓库的链接。也可以直接执行 ./bin/edgeboard。取消安装时删除这个链接即可。SDK 保存在 ~/.local/share/edgeboard/sdks，可用 EDGEBOARD_HOME 更换存储根目录。
-
-## 路线 A · 从一块能编译的板卡生成 SDK
-
-1. 在有网络的电脑安装主机构建工具。板端需已有 SSH、rsync 和工程的开发依赖。非标准 SSH 端口请用 ~/.ssh/config 的主机别名。
-2. 从 [Arm 的 Linaro 工具链归档](https://developer.arm.com/Downloads/-/Legacy%20Linaro%20GNU%20Toolchains) 选择 7.5-2019.12 的 `gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz` 作为首选测试版本，核对来源与校验值。也可传入兼容的独立工具链解压目录。不要传 /usr。
-3. 在电脑终端执行以下命令，将主机名替换为自己的板卡。SSH 登录信息由 OpenSSH 管理。
-
-```bash
+git clone https://github.com/hccc1203/EdgeBoard-CrossSDK.git
+cd EdgeBoard-CrossSDK
 ./install.sh --deps
+export PATH="$HOME/.local/bin:$PATH"
+
 board=edgeboard@192.168.31.200
+toolchain=~/Downloads/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz
 edgeboard doctor --host "$board"
-edgeboard sdk create --host "$board" --name w23.08.3 \
-  --toolchain ~/Downloads/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz
-edgeboard doctor
-edgeboard build examples/hello
-edgeboard sdk export w23.08.3
+edgeboard sdk create --host "$board" --name w23.08.3 --toolchain "$toolchain"
 ```
 
-生成 edgeboard-sdk-w23.08.3-linux-x86_64.tar.xz。打包前请检查本地采集的开发目录及相关文件的分发许可。不要把生成的 SDK 提交到公开仓库。
-如果更在意打包速度，可用 `edgeboard sdk export -o board.tar.gz`。导入时自动识别两种压缩格式。
-
-- `doctor --host` 不要求已有 SDK，在一次 SSH 会话内报告固件、GCC、glibc、各 .pc 模块和 OpenCV 配置位置。某些 OpenCV 安装仅提供 CMake 配置。
-- 已探测的一块 W23.08.3 赛事板提供 OpenCV 3.4.8、GLib 2.56.4、libserial 1.0.0、PPNC 2.0.0、ONNX Runtime 1.13.1。此时 `opencv4: no .pc` 正常。OpenCV 配置位于 /usr/local/share/OpenCV，后三个库分别位于 /usr/local/lib 下的 libserial、ppnc、onnx 子目录。CMake 和产物检查的搜索目录见 [library-dirs.txt](cmake/library-dirs.txt)。
-- `create` 用 SSH 和 rsync 只读采集板端开发目录，在本地重写绝对软链接。完整列表见 [collect.py](edgeboard/collect.py)。依赖放在 /opt 时可追加 `--include /opt/vendor/lib --include /opt/vendor/include`。非标准路径仍需在项目里指定查找方式。
-- 也可用 `--sysroot /path/to/mirror` 替换 `--host`，镜像应包含 lib、usr/include、usr/lib、usr/local 等板端目录。这种方式没有实机固件信息。
-- 同名 SDK 不覆盖。升级时换名创建，例如 w23.08.3-v2。归档含工具链、板端库、CMake 模块、Ninja、pkg-config、主机工具的部分运行库和文件清单。默认不收集板端用户目录。模型和业务源码另行提供。
-
-### PPNC 链接时报 libPVROCL.so not found 或 clGetPlatformIDs 未定义
-
-PPNC 2.0.0 的 pkg-config 描述没有列出全部驱动依赖。新版通过 SSH 创建 SDK 时会查询板端动态加载器，补采基础目录之外的运行库。已有 SDK 在原电脑执行以下命令即可，无需重新传输整个 sysroot。
+SDK 创建成功后，日常开发只需以下三步。编译在电脑完成，部署只上传指定文件，最后一条命令在板端运行示例。
 
 ```bash
-edgeboard sdk repair --host "$board"
-edgeboard doctor --require ppnc
-edgeboard build examples/components
-edgeboard build ../RunACCM2025 -j 4
+edgeboard build templates/smartcar -j 4
+edgeboard deploy templates/smartcar/build-arm64/w23.08.3/smartcar --host "$board" --dir smartcar-demo
+edgeboard run smartcar --host "$board" --dir smartcar-demo
 ```
 
-补采先核对本地清单、板端固件和 glibc，再把缺少的 ARM64 动态库按加载名称放入 SDK 的 sysroot/usr/lib，更新校验清单。此操作不修改板卡。多次执行只会补缺。若板端自身也缺库，请先检查原始镜像和运行环境。修复后重新导出供其他队员使用。
+默认示例使用模拟灰度行，无需摄像头、模型和下位机。预期输出：
 
-### WSL 提示 No route to host
-
-先确认板卡有电、当前 IP 正确，电脑和板卡之间网络可达。在 Windows PowerShell 用 `Test-NetConnection 192.168.31.200 -Port 22` 对比 Windows 与 WSL 的连接结果，地址换成板卡当前 IP。如果两边都不通，先从路由器的设备列表或板端控制台确认地址。网络恢复后重新执行 repair，成功后再 build。
-
-如果 Windows 能通过 MobaXterm 登录而 WSL 无法访问，可通过 SFTP 或 U 盘离线补采。
-
-1. 把 [export-ppnc.sh](scripts/export-ppnc.sh) 复制到板端用户主目录。在板端执行 `sh ~/export-ppnc.sh`。脚本会在用户主目录新建一个独立目录，复制 PPNC 的依赖及板卡信息，无需 sudo。
-2. 将脚本输出的整个目录复制到电脑，例如放入 Windows 的 C:\Temp。保持其中的 board.txt 和库文件名不变。
-3. 在 WSL 执行 `./bin/edgeboard sdk repair --from-dir /mnt/c/Temp/edgeboard-ppnc.XXXXXX`，替换为实际目录名。成功后继续构建。
-
-## 路线 B · 在另一台电脑离线编译
-
-复制本仓库代码和导出的压缩包。使用相同的 x86_64 Ubuntu 24.04 基础环境，确保有 Python 3.12 和常规 Linux 系统运行库。导入会执行包内编译器，**仅导入可信包**。清单用于发现内容损坏，不验证发布者身份。
-
-```bash
-./bin/edgeboard sdk import /path/to/edgeboard-sdk-w23.08.3-linux-x86_64.tar.xz
-./bin/edgeboard sdk list
-./bin/edgeboard doctor
-./bin/edgeboard build examples/hello -j 4
+```text
+offset_px=-40
+offset_px=0
+offset_px=40
+PASS: left, center, right, lost, overexposed
 ```
 
-导入会校验归档路径、文件哈希和链接，在临时目录试编译 hello。成功后才激活。若导入失败，原 SDK 仍然有效。构建产物位于 `examples/hello/build-arm64/w23.08.3/hello`。
+## 编译环境怎么工作
 
-## 接入自己的项目
-
-默认构建 Release 版本。使用 `edgeboard build /path/to/MyCar --debug` 可在 build-arm64/<名称>-debug 单独生成带调试符号的产物，保留发布版及其编译缓存。使用相同 SDK 的调试版时，请确保工程没有强制启用 -O3 或剥离符号。
-
-```bash
-edgeboard sdk use w23.08.3
-edgeboard --sdk w23.08.3 build /path/to/MyCar -D CMAKE_BUILD_TYPE=Release
-edgeboard check /path/to/MyCar/build-arm64/w23.08.3/icar
+```mermaid
+flowchart TB
+    board["EdgeBoard · 头文件、库、依赖配置"] -->|"首次 SSH 采集"| sdk
+    archive["可信 SDK 包"] -->|"离线导入"| sdk
+    subgraph host["电脑 · x86_64 Linux"]
+        sdk["本地 SDK · 工具链 + 板端开发文件副本"]
+        src["智能车 CMake 工程"] --> build["CMake + Ninja 交叉编译"]
+        sdk --> build
+        build --> check["检查 ARM64 架构和库版本"]
+    end
+    sdk -->|"按需导出"| pack["本地备份"]
+    check -->|"SSH / rsync 部署"| app["EdgeBoard · ARM64 程序"]
+    app -->|"显式运行"| devices["相机、NNA、串口"]
 ```
 
-已有工程可沿用 find_package 和 pkg-config。请将 -mcpu=native 放到 if(NOT CMAKE_CROSSCOMPILING) 内，移除硬编码的主机依赖路径。不同 SDK 分别构建到 build-arm64/<名称>，建议加入工程 .gitignore。若同名 SDK 被移除重建，请清理对应构建缓存。删除一个本地版本用 `edgeboard sdk remove 旧名称 --yes`。
+一台电脑可以保存多套 SDK。通过 `edgeboard sdk list` 查看版本，`edgeboard sdk use w23.08.3` 切换。构建结果保存在工程内的 `build-arm64/<SDK 名称>/`，调试版使用独立目录。
 
-新工程可参考 [视觉示例](examples/vision) 和 [依赖示例](examples/components)，按需选择组件。
+## 编译性能实测
 
-```cmake
-find_package(EdgeBoard CONFIG REQUIRED COMPONENTS OpenCV Serial PPNC ONNX)
-target_link_libraries(icar PRIVATE EdgeBoard::OpenCV EdgeBoard::Serial
-                                   EdgeBoard::PPNC EdgeBoard::ONNX)
-```
+![板端与 WSL2 编译耗时，单位秒。全量 49.82 对 19.14，增量 18.14 对 5.34。](docs/build-times.svg)
 
-通过 CLI 调用 CMake 才会自动设置目标 pkg-config 路径。构建结束检查 ELF 架构、加载器、直接动态库和常见运行库符号版本。自定义库目录、用户自己的共享库、插件和运行时动态加载的模型需另行确认。
+| 操作 | 板端原生 · Make | 电脑交叉 · Ninja | 节省时间 | 加速比 |
+| --- | ---: | ---: | ---: | ---: |
+| 全量编译及链接 | 49.82 s | 19.14 s | 30.68 s | 2.60× |
+| 重编 standard.cpp 并链接 | 18.14 s | 5.34 s | 12.80 s | 3.40× |
 
-## 板端验收与 RunACCM2025
+两端各测一次，使用同一份 RunACCM2025 源码，GCC 7.5.0、Release、5 路并行、`-O3 -march=armv8-a`，关闭 LTO。增量测试在临时副本的 standard.cpp 末尾增加一行注释。计时不含配置和传输。结果反映两套开发环境的整体差异，具体耗时随硬件及工程变化。[查看原始数据](docs/build-times.json)
 
-2026-12-25 实机记录（工具 549d00d，应用 9bb8e7a）：
+## 验证范围
 
-| 检查 | 结果 |
-|---|---|
-| 交叉编译版 icar 的 `ldd -r` | 未报告缺库或未解析符号。PPNC、ONNX Runtime、libserial、OpenCV 和 /usr/lib/libPVROCL.so 均已解析 |
-| hello | 输出 Hello, EdgeBoard! |
-| vision | OpenCV 3.4.8，白色像素转灰度得到 255 |
-| components | 设备认证成功，ONNX Runtime 1.13.1，PPNCPredictor 类型大小 104 字节 |
+- **已实测**：Ubuntu 24.04 WSL2 → 赛事版 W23.08.3，板端 Ubuntu 18.04.6、glibc 2.27。完成 SDK 采集、在同一 WSL2 的新目录离线导入、完整工程编译和板端部署。
+- **板端验证**：Hello World、OpenCV 3.4.8、设备认证和动态依赖检查通过。独立的 RunACCM2025 推理工具完成 PPNC 2.0.0、ONNX Runtime 1.13.1 和 NMS 单帧及连续调用。该应用和模型不包含在本仓库中。
+- **待验证**：独立虚拟机、其他固件、新模板的实际摄像头输入及整车运行。CI 使用通用 ARM64 工具链和 QEMU，不覆盖厂商硬件。
 
-随后在同一块板上使用 RunACCM2025 ed6cb5d 的独立单帧工具，载入 yolov3_mobilenet_v1 模型及电脑交叉链接的 nms.tar.so，完成 PPNC、ONNX Runtime 和 NMS 推理。320×240 纯灰图返回 0 个目标。模型初始化后的首次推理耗时 265.786 ms。该结果仅验证调用流程，未测真实图片精度或稳定帧率。两次检查均未启动 icar、采集相机图像或收发串口数据。
+[使用与排错指南](docs/usage.md) 包含 PPNC 缺库修复、SSH 排查、离线补采、AI 模型预链接和卸载方法。
 
-部署和运行分开。先用不会控制车辆的 hello 验证，再用 vision 检查 OpenCV。
+## 使用许可
 
-```bash
-board=edgeboard@192.168.31.200
-edgeboard deploy examples/hello/build-arm64/w23.08.3/hello --host "$board"
-edgeboard run hello --host "$board"
-edgeboard build examples/vision
-edgeboard deploy examples/vision/build-arm64/w23.08.3/vision --host "$board"
-edgeboard run vision --host "$board"
-edgeboard doctor --require glib-2.0 ppnc onnx libserial
-edgeboard build examples/components
-```
+本项目采用[学习与竞赛使用许可协议 1.0](LICENSE)，允许符合条件的使用者为规定用途修改和免费分享，保留声明并标注修改。正常竞赛奖金不影响使用资格。该许可限制用途，不属于 [OSI 定义的开源许可](https://opensource.org/osd)。
 
-预期 hello 打印 Hello, EdgeBoard!，vision 打印 gray=255。components 验证头文件及部分库初始化，不打开串口，也不运行 NNA 推理。部署默认写入板端用户目录下 edgeboard/build/，同名文件将被更新。仅在显式调用 run 时启动。
-
-对于已适配 ICAR_PREBUILT_NMS 的 RunACCM2025，使用实际模型目录里的 nms.tar 生成对应的 nms.tar.so。若板端已有相同模型对应的库，可直接沿用。
-
-```bash
-edgeboard build ../RunACCM2025 -j 4
-edgeboard model prepare ../RunACCM2025/model/yolov3_mobilenet_v1
-edgeboard deploy ../RunACCM2025/model/yolov3_mobilenet_v1/nms.tar.so \
-  --host "$board" --dir edgeboard/model/yolov3_mobilenet_v1
-edgeboard deploy ../RunACCM2025/build-arm64/w23.08.3/icar --host "$board"
-```
-
-部署只传指定文件。请在板端 edgeboard/ 下另备 param/、model/、image/，保持与 build/ 同级。核对配置、模型和设备名后再手动启动。使用同一张固定图片对比原生版和交叉编译版的类别、框和置信度，最后再连接车控设备。
-
-## 开发测试
-
-```bash
-python3 -m unittest discover -s tests -v
-# 另需 Ubuntu 的 g++-aarch64-linux-gnu、qemu-user 以及主机构建工具
-python3 tests/cross_smoke.py
-```
-
-第一个命令验证管理流程、归档、rsync、模型错误处理和版本解析。第二个命令使用 Ubuntu 交叉工具链和模拟的 sysroot 布局验证 CMake 构建、ELF 检查和 QEMU 输出。已在同一 WSL2 实例的全新 SDK 目录离线导入并重编完整工程。独立虚拟机仍待验证，可在未安装交叉编译器的虚拟机断网执行路线 B。
+[第三方声明](THIRD_PARTY_NOTICES.md) 说明了工具源码和用户生成的 SDK 包之间的区别。导出功能不授予再分发厂商二进制文件的权利。

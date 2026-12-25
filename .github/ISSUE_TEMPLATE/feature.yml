@@ -1,0 +1,34 @@
+name: 功能建议或新板卡适配
+description: 说明想解决的开发问题、固件差异和期望结果
+title: "[建议] "
+body:
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 建议类型
+      options:
+        - 板卡或固件适配
+        - 构建、调试或部署
+        - 文档或示例
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: 当前遇到什么问题？
+      description: 请给出具体的开发场景和当前做法。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 怎样算解决了？
+      description: 可给出期望的命令、输出或验收步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 环境与补充信息
+      description: 新板卡请提供型号、固件、CPU 架构和依赖版本。请勿上传私有 SDK、固件、密钥或模型。

@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-25",
+  "firmware": "W23.08.3",
+  "target": "aarch64-linux-gnu",
+  "compiler": "GNU 7.5.0",
+  "compile": {
+    "scope": "Fresh Release build, -O3 -march=armv8-a, no LTO; incremental changes track/standard/standard.cpp; excludes configuration and uploads",
+    "runs_per_platform": 1,
+    "pc": {
+      "configure_s": 0.5835,
+      "full_s": 19.1417,
+      "generator": "Ninja",
+      "incremental_s": 5.3435,
+      "jobs": 5,
+      "noop_s": 0.0107,
+      "platform": "pc"
+    },
+    "board": {
+      "configure_s": 4.1494,
+      "full_s": 49.8212,
+      "generator": "Unix Makefiles",
+      "incremental_s": 18.1446,
+      "jobs": 5,
+      "noop_s": 0.3382,
+      "platform": "board"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 从零安装 WSL2
+    url: https://github.com/hccc1203/EdgeBoard-CrossSDK/blob/main/docs/wsl.md
+    about: 从安装 Ubuntu 开始，直到运行第一个巡线示例。
+  - name: 命令与工程接入指南
+    url: https://github.com/hccc1203/EdgeBoard-CrossSDK/blob/main/docs/usage.md
+    about: 查看离线 SDK 导入、驱动补采、CMake 接入与排错方法。

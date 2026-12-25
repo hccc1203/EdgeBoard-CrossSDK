@@ -32,6 +32,12 @@ def main():
         if hello.strip() != "Hello, EdgeBoard!":
             raise RuntimeError(hello)
         print(hello.strip())
+        car_out = root / "car"
+        build.compile_project(root, PROJECT / "templates/smartcar", car_out)
+        result = subprocess.check_output(["qemu-aarch64", "-L", distro, car_out / "smartcar"], text=True)
+        if result.splitlines()[:3] != ["offset_px=-40", "offset_px=0", "offset_px=40"]:
+            raise RuntimeError(result)
+        print(result.strip())
 
 
 if __name__ == "__main__":
