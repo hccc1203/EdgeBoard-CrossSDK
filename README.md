@@ -109,7 +109,7 @@ target_link_libraries(icar PRIVATE EdgeBoard::OpenCV EdgeBoard::Serial
 | vision | OpenCV 3.4.8，白色像素转灰度得到 255 |
 | components | 设备认证成功，ONNX Runtime 1.13.1，PPNCPredictor 类型大小 104 字节 |
 
-这次检查没有启动 icar，也没有加载比赛模型、采集相机图像或收发串口数据。PPNCPredictor 类型大小不能作为推理正确性的证据。
+随后在同一块板上使用 RunACCM2025 ed6cb5d 的独立单帧工具，载入 yolov3_mobilenet_v1 模型及电脑交叉链接的 nms.tar.so，完成 PPNC、ONNX Runtime 和 NMS 推理。320×240 纯灰图返回 0 个目标。模型初始化后的首次推理耗时 265.786 ms。该结果仅验证调用流程，未测真实图片精度或稳定帧率。两次检查均未启动 icar、采集相机图像或收发串口数据。
 
 部署和运行分开。先用不会控制车辆的 hello 验证，再用 vision 检查 OpenCV。
 
