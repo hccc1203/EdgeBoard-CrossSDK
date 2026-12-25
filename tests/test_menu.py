@@ -25,6 +25,9 @@ class MenuTests(unittest.TestCase):
         self.assertEqual((self.tmp / "bin/edgeboard").resolve(), build.PROJECT / "bin/edgeboard")
         self.assertIn("从零配置交叉编译环境", result.stdout)
         self.assertIn("管理板卡连接", result.stdout)
+        direct = subprocess.run([runner, "1"], input="0\n0\n", text=True,
+                                capture_output=True, check=True, env=env)
+        self.assertLess(direct.stdout.index("输入 0 可返回主菜单"), direct.stdout.index("请输入选项"))
         result = subprocess.run([runner, "--no-menu"], text=True, capture_output=True, check=True, env=env)
         self.assertNotIn("请输入选项", result.stdout)
 

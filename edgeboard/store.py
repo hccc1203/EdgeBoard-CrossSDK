@@ -70,9 +70,10 @@ def relocate(root):
         check_link(p, root)
 
 
-def inventory(root):
+def inventory(root, update=None):
     records = {}
-    for p in sorted(root.rglob("*")):
+    entries = sorted(root.rglob("*"))
+    for index, p in enumerate(entries, 1):
         key = p.relative_to(root).as_posix()
         if p.is_symlink():
             check_link(p, root)
@@ -81,18 +82,20 @@ def inventory(root):
             with p.open("rb") as f:
                 records[key] = ["file", bool(p.stat().st_mode & 0o111),
                                 hashlib.file_digest(f, "sha256").hexdigest()]
+        if update and (index % 100 == 0 or index == len(entries)):
+            update(f"已扫描 {index:,}/{len(entries):,} 项")
     return records
 
 
-def seal(root, info):
-    data = dict(info, format=1, target="aarch64-linux-gnu", files=inventory(root))
+def seal(root, info, update=None):
+    data = dict(info, format=1, target="aarch64-linux-gnu", files=inventory(root, update))
     with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
         pending = Path(tmp) / "manifest.json"
         pending.write_text(json.dumps(data, sort_keys=True, indent=2))
         pending.replace(root / "manifest.json")
 
 
-def verify(root):
+def verify(root, update=None):
     manifest = root / "manifest.json"
     if manifest.is_symlink() or not manifest.is_file():
         raise ValueError("缺少 manifest.json")
@@ -101,7 +104,7 @@ def verify(root):
             or data.get("target") != "aarch64-linux-gnu" or not isinstance(data.get("files"), dict)):
         raise ValueError("SDK 格式或目标架构错误")
     name(data.get("name"))
-    actual = inventory(root)
+    actual = inventory(root, update)
     expected = data["files"]
     for key in actual.keys() | expected.keys():
         if key not in actual or actual[key] != expected.get(key):

@@ -14,7 +14,8 @@ def parser():
     cli = argparse.ArgumentParser(prog="edgeboard", description="EdgeBoard ARM64 交叉编译工具")
     cli.add_argument("--sdk", help="临时使用指定版本")
     actions = cli.add_subparsers(dest="action", required=True)
-    actions.add_parser("menu", help="打开中文交互菜单")
+    wizard = actions.add_parser("menu", help="打开中文交互菜单")
+    wizard.add_argument("choice", nargs="?", choices=list("123456"), help="直接进入指定菜单项")
     sdk = actions.add_parser("sdk", help="管理本地 SDK").add_subparsers(dest="operation", required=True)
     create = sdk.add_parser("create")
     source = create.add_mutually_exclusive_group(required=True)
@@ -64,14 +65,10 @@ def manage(args):
         for manifest in sorted((store.home() / "sdks").glob("*/manifest.json")):
             name = manifest.parent.name
             print("*" if name == current else "-", name)
-    elif op in ("create", "import"):
-        if op == "create":
-            def populate(root):
-                collect.create(root, args)
-        else:
-            def populate(root):
-                return store.unpack(args.archive, root)
-        print("已安装并启用", store.install(populate, build.probe))
+    elif op == "create":
+        print("已安装并启用", collect.install(args))
+    elif op == "import":
+        print("已安装并启用", store.install(lambda root: store.unpack(args.archive, root), build.probe))
     elif op == "repair":
         drivers.repair(store.selected(args.sdk), args.host, offline=args.from_dir)
     elif op == "export":
@@ -113,7 +110,7 @@ def main(argv=None):
     try:
         if args.action == "menu":
             from .menu import show
-            return show(args.sdk)
+            return show(args.sdk, args.choice)
         if args.action == "sdk":
             with collect.connection(getattr(args, "host", None)):
                 return manage(args)

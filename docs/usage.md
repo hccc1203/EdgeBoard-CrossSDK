@@ -8,7 +8,7 @@
 
 ## 中文菜单
 
-在仓库根目录运行 `./install.sh`，以后运行 `edgeboard menu` 或直接在终端输入 `edgeboard`。无需安装链接时可用 `./bin/edgeboard menu`。主菜单输入 0 退出，操作中输入 0 返回，方括号内是按回车采用的默认值。
+在仓库根目录运行 `./install.sh`，也可用 `./install.sh 1` 直接进入首次配置。以后运行 `edgeboard menu` 或直接在终端输入 `edgeboard`。无需安装链接时可用 `./bin/edgeboard menu`。主菜单输入 0 退出，操作中输入 0 返回，方括号内是按回车采用的默认值。
 
 | 选项 | 操作 |
 | --- | --- |

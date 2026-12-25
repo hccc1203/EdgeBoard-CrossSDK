@@ -132,11 +132,10 @@ def setup():
                 print(f"已启用 {name}，无需重复采集。")
             return
         tools = select_tools()
-        print("正在采集开发环境并试编译，请保持板卡在线。", flush=True)
         # Use the same SSH connection for detection, rsync and driver checks.
         args = argparse.Namespace(host=machine, name=name, sysroot=None,
                                   include=[], toolchain=tools)
-        dest = store.install(lambda folder: collect.create(folder, args), build.probe)
+        dest = collect.install(args)
     workspace.set_board(machine)
     print(f"已启用 {dest.name}，默认板卡 {machine}。选 5 创建工程。")
 
@@ -211,7 +210,7 @@ def connections():
         print("请输入 0 到 3 之间的数字。")
 
 
-def show(sdk=None):
+def show(sdk=None, initial=None):
     if sdk:
         raise ValueError("菜单使用当前启用的 SDK。请先用 edgeboard sdk use 切换。")
     actions = {"1": setup, "2": import_sdk, "3": export_sdk, "4": doctor,
@@ -219,9 +218,12 @@ def show(sdk=None):
     while True:
         print(BANNER)
         print(f"  当前 SDK：{current() or '未配置'}    默认板卡：{workspace.read_state().get('board', '未设置')}")
-        print(OPTIONS)
         try:
-            option = input("请输入选项：").strip()
+            if initial:
+                option, initial = initial, None
+            else:
+                print(OPTIONS)
+                option = input("请输入选项：").strip()
             if option == "0":
                 return 0
             if option not in actions:

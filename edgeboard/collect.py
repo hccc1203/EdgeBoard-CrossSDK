@@ -9,8 +9,9 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 
-from . import build, store
+from . import build, progress, store
 
 
 # /./ anchors relative paths for rsync -R. Don't collect home, SSH keys or models.
@@ -113,8 +114,11 @@ def sync(target, machine, snapshot, extra):
            "--exclude=*.key", "--exclude=*.pem", "--exclude=*.onnx", "--exclude=.git/"]
     # os-release is often an absolute symlink; retain its standard backing file.
     paths.append("usr/lib/os-release")
-    subprocess.run([*cmd, "--", *(f"{prefix}/./{p}" for p in paths), f"{target}/"], check=True)
-    store.relocate(target)
+    label = "同步板端头文件和库" if machine else "同步本地开发环境"
+    with progress.stage(f"[2/7] {label}", waiting="正在等待 rsync 扫描或传输文件") as update:
+        progress.transfer([*cmd, "--", *(f"{prefix}/./{p}" for p in paths), f"{target}/"], update)
+    with progress.stage("[3/7] 修复开发目录中的软链接"):
+        store.relocate(target)
 
 
 def bundle_host(root):
@@ -148,11 +152,19 @@ def check_layout(sysroot):
             build.arm64(path)
 
 
-def copy_toolchain(tools, root):
+def copy_toolchain(tools, root, update=None):
     if tools.is_file():
         with tempfile.TemporaryDirectory(dir=root.parent) as temp:
-            with tarfile.open(tools, "r:*") as archive:
-                archive.extractall(temp, filter="data")
+            with tools.open("rb") as stream, tarfile.open(fileobj=stream, mode="r:*") as archive:
+                size = tools.stat().st_size
+
+                def members():
+                    for item in archive:
+                        if update:
+                            update(f"已读取压缩包 {stream.tell() / 2**20:.1f}/{size / 2**20:.1f} MiB")
+                        yield item
+
+                archive.extractall(temp, members=members(), filter="data")
             bins = list(Path(temp).glob("*/bin/aarch64-linux-gnu-g++"))
             if len(bins) != 1:
                 raise ValueError("工具链包内应含一个顶层目录和 bin/aarch64-linux-gnu-g++")
@@ -166,30 +178,56 @@ def copy_toolchain(tools, root):
         store.check_link(p, root / "toolchain")
 
 
+def install(args):
+    start = time.monotonic()
+    print("准备创建 SDK。首次采集可能需要几分钟，Ctrl+C 可取消。", flush=True)
+
+    def probe(root):
+        with progress.stage("[7/7] 试编译 Hello World 并检查 ARM64 依赖"):
+            build.probe(root)
+
+    dest = store.install(lambda root: create(root, args), probe)
+    print(f"SDK 创建成功 · 总耗时 {time.monotonic() - start:.1f} 秒", flush=True)
+    return dest
+
+
 def create(root, args):
     if platform.machine() != "x86_64":
         raise ValueError("当前仅支持 x86_64 Linux 主机")
     tools = args.toolchain.expanduser().resolve()
-    copy_toolchain(tools, root)
     for dep in ("cmake", "ninja", "pkg-config", "rsync"):
         if not (Path("/usr/bin") / dep).is_file():
             raise ValueError(f"缺少 {dep}，请运行 ./install.sh --deps")
-    info = board_info(args.host) if args.host else {"arch": "aarch64", "firmware": "local"}
+    action = "解压" if tools.is_file() else "复制"
+    with progress.stage(f"[1/7] {action}并检查 ARM64 交叉工具链") as update:
+        copy_toolchain(tools, root, update)
+    if args.host:
+        with progress.stage("确认板卡环境", waiting="等待 SSH 响应"):
+            info = board_info(args.host)
+    else:
+        info = {"arch": "aarch64", "firmware": "local"}
     sysroot = root / "sysroot"
     sysroot.mkdir()
     sync(sysroot, args.host, args.sysroot, args.include)
-    check_layout(sysroot)
-    shutil.copytree(build.PROJECT / "cmake", root / "cmake")
-    bundle_host(root)
-    if args.host:
-        from . import drivers
-        drivers.supplement(root, args.host, info)
-    info["compiler"] = build.output(root, "aarch64-linux-gnu-g++", "-dumpfullversion")
-    info["host"] = "x86_64-linux"
-    components = {}
-    for pkg in ("ppnc", "onnx", "libserial", "glib-2.0", "opencv", "opencv4"):
-        result = subprocess.run(["pkg-config", "--modversion", pkg], text=True,
-                                env=build.environment(root), capture_output=True)
-        if not result.returncode:
-            components[pkg] = result.stdout.strip()
-    store.seal(root, dict(info, name=args.name, packages=components))
+    with progress.stage("[4/7] 检查开发文件，复制主机工具并核对依赖") as update:
+        check_layout(sysroot)
+        shutil.copytree(build.PROJECT / "cmake", root / "cmake")
+        update("复制 CMake、Ninja 和 pkg-config")
+        bundle_host(root)
+        if args.host:
+            from . import drivers
+            update("检查并补采 PPNC 驱动")
+            drivers.supplement(root, args.host, info)
+        info["compiler"] = build.output(root, "aarch64-linux-gnu-g++", "-dumpfullversion")
+        info["host"] = "x86_64-linux"
+        components = {}
+        for pkg in ("ppnc", "onnx", "libserial", "glib-2.0", "opencv", "opencv4"):
+            result = subprocess.run(["pkg-config", "--modversion", pkg], text=True,
+                                    env=build.environment(root), capture_output=True)
+            if not result.returncode:
+                components[pkg] = result.stdout.strip()
+        update("、".join(f"{k} {v}" for k, v in components.items()) or "未检测到可选库")
+    with progress.stage("[5/7] 生成 SDK 文件清单与 SHA-256 校验值") as update:
+        store.seal(root, dict(info, name=args.name, packages=components), update)
+    with progress.stage("[6/7] 复核 SDK 完整性") as update:
+        return store.verify(root, update)
