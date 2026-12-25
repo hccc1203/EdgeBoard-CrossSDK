@@ -41,6 +41,7 @@ def parser():
     project = actions.add_parser("build", help="编译 CMake 工程")
     project.add_argument("source", nargs="?", default=Path.cwd(), type=Path)
     project.add_argument("-j", "--jobs", type=int)
+    project.add_argument("--debug", action="store_true", help="在独立的 -debug 目录生成调试版")
     project.add_argument("-D", dest="definitions", action="append", default=[])
     actions.add_parser("check", help="检查 ARM64 产物").add_argument("binary", type=Path)
     model = actions.add_parser("model", help="生成模型后处理库")
@@ -116,8 +117,11 @@ def main():
         root = store.selected(args.sdk)
         if args.action == "build":
             source = args.source.resolve()
-            dest = source / "build-arm64" / root.name
-            build.compile_project(root, source, dest, ["-D" + d for d in args.definitions], args.jobs)
+            dest = source / "build-arm64" / (root.name + ("-debug" if args.debug else ""))
+            options = ["-D" + d for d in args.definitions]
+            if args.debug:
+                options.append("-DCMAKE_BUILD_TYPE=Debug")
+            build.compile_project(root, source, dest, options, args.jobs)
         elif args.action == "check":
             build.inspect(root, args.binary)
         elif args.action == "model":

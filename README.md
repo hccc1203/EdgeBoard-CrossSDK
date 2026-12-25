@@ -80,6 +80,8 @@ edgeboard build ../RunACCM2025 -j 4
 
 ## 接入自己的项目
 
+默认构建 Release 版本。使用 `edgeboard build /path/to/MyCar --debug` 可在 build-arm64/<名称>-debug 单独生成带调试符号的产物，保留发布版及其编译缓存。使用相同 SDK 的调试版时，请确保工程没有强制启用 -O3 或剥离符号。
+
 ```bash
 edgeboard sdk use w23.08.3
 edgeboard --sdk w23.08.3 build /path/to/MyCar -D CMAKE_BUILD_TYPE=Release
