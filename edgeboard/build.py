@@ -7,9 +7,8 @@ import tempfile
 
 
 TRIPLE = "aarch64-linux-gnu"
-LIBDIRS = ("usr/local/lib", "usr/local/lib/aarch64-linux-gnu",
-           "usr/lib/aarch64-linux-gnu", "lib/aarch64-linux-gnu", "usr/lib", "lib")
 PROJECT = Path(__file__).resolve().parents[1]
+LIBDIRS = (PROJECT / "cmake/library-dirs.txt").read_text().splitlines()
 
 
 def arm64(path):

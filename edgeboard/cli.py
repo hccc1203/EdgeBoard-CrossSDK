@@ -82,18 +82,7 @@ def manage(args):
 
 def doctor(args):
     if args.host:
-        print(collect.board_info(args.host))
-        collect.remote(args.host, """for p in glib-2.0 libserial ppnc onnx opencv opencv4; do
-    if pkg-config --exists "$p"; then
-        echo "$p $(pkg-config --modversion "$p")"
-        pkg-config --cflags --libs "$p"
-    else
-        echo "$p: no .pc"
-    fi
-done
-command -v rsync
-find /usr/local /usr/lib /opt -name OpenCVConfig.cmake 2>/dev/null || true
-""", False)
+        collect.diagnose(args.host)
         return
     for tool in ("cmake", "ninja", "pkg-config", "rsync", "ssh"):
         print(f"主机 {tool}: {shutil.which(tool) or '未安装'}")

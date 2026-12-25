@@ -30,17 +30,40 @@ def remote(machine, command, capture=True):
     return result.stdout.strip() if capture else None
 
 
-def board_info(machine):
-    data = remote(machine, r"""set -e
+BOARD_PROBE = r"""set -e
 uname -m
 getconf GNU_LIBC_VERSION
 if command -v g++ >/dev/null; then g++ -dumpfullversion; else echo unknown; fi
 grep '^AP_VERSION_ID=' /etc/os-release || echo AP_VERSION_ID=unknown
-""").splitlines()
+"""
+
+
+def parse_board_info(data):
     if len(data) != 4 or data[0] != "aarch64":
         raise ValueError(f"板端架构或探测输出异常: {data}")
     return {"arch": data[0], "libc": data[1], "gcc": data[2],
             "firmware": data[3].split("=", 1)[-1].strip('"')}
+
+
+def board_info(machine):
+    return parse_board_info(remote(machine, BOARD_PROBE).splitlines())
+
+
+def diagnose(machine):
+    lines = remote(machine, BOARD_PROBE + r"""set +e
+for p in glib-2.0 libserial ppnc onnx opencv opencv4; do
+    if pkg-config --exists "$p"; then
+        echo "$p $(pkg-config --modversion "$p")"
+        pkg-config --cflags --libs "$p"
+    else
+        echo "$p: no .pc"
+    fi
+done
+command -v rsync || echo "rsync: missing"
+find /usr/local /usr/lib /opt -name OpenCVConfig.cmake 2>/dev/null || true
+""").splitlines()
+    print(parse_board_info(lines[:4]))
+    print(*lines[4:], sep="\n")
 
 
 def sync(target, machine, snapshot, extra):

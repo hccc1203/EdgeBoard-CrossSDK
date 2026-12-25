@@ -35,7 +35,8 @@ edgeboard sdk export w23.08.3
 
 生成 edgeboard-sdk-w23.08.3-linux-x86_64.tar.xz。打包前请检查本地采集的开发目录及相关文件的分发许可。不要把生成的 SDK 提交到公开仓库。
 
-- `doctor --host` 不要求已有 SDK，会报告固件、GCC、glibc、各 .pc 模块和 OpenCV 配置位置。某些 OpenCV 安装仅提供 CMake 配置。
+- `doctor --host` 不要求已有 SDK，在一次 SSH 会话内报告固件、GCC、glibc、各 .pc 模块和 OpenCV 配置位置。某些 OpenCV 安装仅提供 CMake 配置。
+- 已探测的一块 W23.08.3 赛事板提供 OpenCV 3.4.8、GLib 2.56.4、libserial 1.0.0、PPNC 2.0.0、ONNX Runtime 1.13.1。此时 `opencv4: no .pc` 正常。OpenCV 配置位于 /usr/local/share/OpenCV，后三个库分别位于 /usr/local/lib 下的 libserial、ppnc、onnx 子目录。CMake 和产物检查的搜索目录见 [library-dirs.txt](cmake/library-dirs.txt)。
 - `create` 用 SSH 和 rsync 只读采集板端开发目录，在本地重写绝对软链接。完整列表见 [collect.py](edgeboard/collect.py)。依赖放在 /opt 时可追加 `--include /opt/vendor/lib --include /opt/vendor/include`。非标准路径仍需在项目里指定查找方式。
 - 也可用 `--sysroot /path/to/mirror` 替换 `--host`，镜像应包含 lib、usr/include、usr/lib、usr/local 等板端目录。这种方式没有实机固件信息。
 - 同名 SDK 不覆盖。升级时换名创建，例如 w23.08.3-v2。归档含工具链、板端库、CMake 模块、Ninja、pkg-config、主机工具的部分运行库和文件清单。默认不收集板端用户目录。模型和业务源码另行提供。
