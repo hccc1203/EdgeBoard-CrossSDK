@@ -93,17 +93,25 @@ def select_tools():
         if found:
             print(f"已找到并校验工具链：{found}")
             return found
-        if confirm("未找到工具链，尝试从 Linaro 下载并校验？", True):
+        if confirm("未找到工具链，尝试从 Arm 下载 Linaro GCC 7.5 并校验？", True):
             return toolchain.download()
     except (OSError, ValueError) as error:
         print(f"自动获取工具链失败：{error}")
     print(f"请从 {toolchain.FALLBACK} 获取：\n{toolchain.ARCHIVE}")
-    path = path_input("可信工具链压缩包或解压目录（可粘贴 Windows 路径）")
-    if path.name == toolchain.ARCHIVE:
-        return toolchain.checked(path)
-    if not path.exists():
-        raise ValueError(f"找不到工具链：{path}")
-    return path
+    print("可粘贴完整文件路径或下载文件夹，无需解压。输入 0 返回。")
+    while True:
+        path = path_input("工具链路径（支持 Windows 路径）")
+        if path.is_dir() and (path / toolchain.ARCHIVE).is_file():
+            path = path / toolchain.ARCHIVE
+        if path.is_dir() and (path / "bin/aarch64-linux-gnu-g++").is_file():
+            return path
+        if not path.is_file():
+            print(f"未找到工具链：{path}")
+            continue
+        try:
+            return toolchain.checked(path)
+        except (OSError, ValueError) as error:
+            print(error)
 
 
 def setup():

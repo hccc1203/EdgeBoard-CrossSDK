@@ -49,10 +49,23 @@ class MenuTests(unittest.TestCase):
         self.assertFalse(store.home().exists())
 
     def test_toolchain_mismatch_is_not_cached(self):
-        with patch("urllib.request.urlopen", return_value=BytesIO(b"incorrect archive")):
-            with self.assertRaisesRegex(ValueError, "SHA-256"):
-                toolchain.download()
-        self.assertFalse((store.home() / "downloads" / toolchain.ARCHIVE).exists())
+        for payload, reason in [(b"<HTML>redirect", "网页"), (b"short", "大小不符"),
+                                (b"incorrect archive", "SHA-256")]:
+            with self.subTest(reason=reason), patch.object(toolchain, "SIZE", 17), \
+                    patch("urllib.request.urlopen", return_value=BytesIO(payload)):
+                with self.assertRaisesRegex(ValueError, reason):
+                    toolchain.download()
+                self.assertFalse((store.home() / "downloads" / toolchain.ARCHIVE).exists())
+
+    def test_manual_download_directory_retry(self):
+        archive = self.tmp / toolchain.ARCHIVE
+        archive.write_bytes(b"abc")
+        with patch.object(toolchain, "local", return_value=None), \
+                patch.object(toolchain, "download", side_effect=ValueError("网页")), \
+                patch.object(toolchain, "SIZE", 3), \
+                patch.object(toolchain, "SHA256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"), \
+                patch("builtins.input", side_effect=["y", "missing", str(self.tmp)]):
+            self.assertEqual(menu.select_tools(), archive)
 
     def test_bootstrap_uses_board_and_local_toolchain(self):
         def populate(folder, args):

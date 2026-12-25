@@ -1,5 +1,6 @@
 """Find the tested compiler locally before offering a verified download."""
 import hashlib
+import http.client
 from pathlib import Path
 import tempfile
 import urllib.request
@@ -8,14 +9,24 @@ from . import build, store
 
 ARCHIVE = "gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz"
 SHA256 = "3b6465fb91564b54bbdf9578b4cc3aa198dd363f7a43820eab06ea2932c8e0bf"
-URL = "https://releases.linaro.org/components/toolchain/binaries/7.5-2019.12/aarch64-linux-gnu/" + ARCHIVE
+SIZE = 117896452
+URL = ("https://developer.arm.com/-/cdn-downloads/permalink/"
+       "legacy-linaro-gnu-toolchains/7.5-2019.12/" + ARCHIVE)
 FALLBACK = "https://developer.arm.com/Downloads/-/Legacy%20Linaro%20GNU%20Toolchains"
 
 
 def checked(path):
+    size = path.stat().st_size
     with path.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != SHA256:
-            raise ValueError(f"{path} 与实测工具链的 SHA-256 不一致，请重新获取官方文件")
+        header = f.read(512)
+        if b"<html" in header.lower() or b"<!doctype html" in header.lower():
+            raise ValueError("收到的是网页，可能是重定向或网络登录页，未安装。请从 Arm 官网下载压缩包。")
+        if size != SIZE:
+            raise ValueError(f"工具链大小不符：收到 {size:,} 字节，应为 {SIZE:,} 字节，请重新下载。")
+        f.seek(0)
+        actual = hashlib.file_digest(f, "sha256").hexdigest()
+        if actual != SHA256:
+            raise ValueError(f"工具链 SHA-256 不一致，未安装。\n实际：{actual}\n预期：{SHA256}")
     return path
 
 
@@ -23,7 +34,10 @@ def local():
     for folder in (build.PROJECT, Path.home() / "Downloads", store.home() / "downloads"):
         path = folder / ARCHIVE
         if path.is_file():
-            return checked(path)
+            try:
+                return checked(path)
+            except (ValueError, OSError) as exc:
+                print(f"已跳过 {path}：{exc}")
     return None
 
 
@@ -32,16 +46,17 @@ def download():
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         path = Path(tmp) / ARCHIVE
-        print("正在下载 Linaro GCC 7.5（约 112 MiB）…", flush=True)
-        with urllib.request.urlopen(URL, timeout=15) as response, path.open("wb") as file:
-            for index in range(130):
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                file.write(chunk)
-                if index % 10 == 9:
-                    print(f"已下载 {index + 1} MiB", flush=True)
-            else:
-                raise ValueError("下载大小超出预期")
+        print("正在从 Arm 下载 Linaro GCC 7.5（112.4 MiB）…", flush=True)
+        try:
+            with urllib.request.urlopen(URL, timeout=30) as response, path.open("wb") as file:
+                while file.tell() <= SIZE:
+                    chunk = response.read(min(1024 * 1024, SIZE + 1 - file.tell()))
+                    if not chunk:
+                        break
+                    file.write(chunk)
+                    if file.tell() % (10 * 1024 * 1024) == 0:
+                        print(f"已下载 {file.tell() // (1024 * 1024)} MiB", flush=True)
+        except http.client.HTTPException as exc:
+            raise ValueError(f"下载中断：{exc}") from exc
         checked(path).replace(folder / ARCHIVE)
     return folder / ARCHIVE
