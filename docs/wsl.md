@@ -35,14 +35,15 @@ mkdir -p ~/workspace
 cd ~/workspace
 git clone https://github.com/hccc1203/EdgeBoard-CrossSDK.git
 cd EdgeBoard-CrossSDK
-./install.sh --deps
 export PATH="$HOME/.local/bin:$PATH"
-edgeboard --help
+./install.sh
 ```
 
-预期为 x86_64、Python 3.12 或更新版本，最后显示 sdk、doctor、build 等命令。预留至少 8 GB 空间较方便。实测一份 SDK 约 2.8 GB，导入、导出还需要临时空间。
+预期为 x86_64、Python 3.12 或更新版本，最后显示中文菜单。预留至少 8 GB 空间较方便。实测一份 SDK 约 2.8 GB，导入、导出还需要临时空间。
 
-- `--deps` 用 sudo apt-get 在 Ubuntu 系统内安装 CMake、Ninja、pkg-config 等依赖。已有依赖时可只运行 `./install.sh`，它只建立用户命令软链接。不要用 sudo 执行整个脚本。
+在菜单中选 **1** 从板卡采集，或选 **2** 导入已有包，之后选 **5** 创建工程、选 **6** 管理板卡。已成功配置可直接跳到第 6 步。若想跟随后面的手动命令，按 **0** 退出菜单，再运行 `./install.sh --deps`。
+
+- `--deps` 用 sudo apt-get 在 Ubuntu 系统内安装 CMake、Ninja、pkg-config 等依赖。已有依赖时可只运行 `./install.sh --no-menu`，它只建立用户命令软链接。不要用 sudo 执行整个脚本。
 - 若新开终端找不到命令，可将上面的 export 行写入 ~/.bashrc，或在仓库根目录使用 `./bin/edgeboard`。
 - SDK 默认存入 ~/.local/share/edgeboard，除非设置了 EDGEBOARD_HOME。
 

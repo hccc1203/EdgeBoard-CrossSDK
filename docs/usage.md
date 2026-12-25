@@ -6,17 +6,34 @@
 
 **实验版**。已在 x86_64 Ubuntu 24.04 WSL2 交叉编译，并在赛事版 EdgeBoard W23.08.3（Ubuntu 18.04、GCC 7.5、glibc 2.27）上通过基础验收。仓库包含工具代码和示例，不含交叉编译器、厂商库或模型。
 
+## 中文菜单
+
+在仓库根目录运行 `./install.sh`，以后运行 `edgeboard menu` 或直接在终端输入 `edgeboard`。无需安装链接时可用 `./bin/edgeboard menu`。主菜单输入 0 退出，操作中输入 0 返回，方括号内是按回车采用的默认值。
+
+| 选项 | 操作 |
+| --- | --- |
+| 1 从零配置 | 检查主机依赖，缺少时询问是否通过 sudo apt-get 安装。连接板卡读取固件，建议 SDK 名称。已有同名版本时可直接切换。 |
+| 2 导入 | 输入可信 SDK 包的路径。支持含空格的 Linux 路径和 Windows 盘符路径。导入会运行包内的编译器。 |
+| 3 导出 | 默认在当前目录创建 .tar.gz，也可指定 .tar.xz 或已有目录。不覆盖已有文件。 |
+| 4 检查 | 校验当前 SDK、试编译，再按需检查板端环境。 |
+| 5 创建工程 | 默认创建 ~/workspace/MyCar，复制最小巡线模板和许可文件，有 SDK 时可立即编译。 |
+| 6 管理连接 | 设置、更换、测试或清除默认 SSH 地址。IPv4 默认使用 edgeboard 用户，也接受 user@host 或 ~/.ssh/config 别名。 |
+
+第 1 项依次在仓库根目录、~/Downloads、SDK 根目录下的 downloads 查找实测的 Linaro 压缩包。找不到时可选择从 Linaro 尝试下载。自动获取的文件必须通过实测 SHA-256 校验。历史下载地址若失效，请按 [WSL 教程](wsl.md) 手动下载并粘贴路径。也可手动指定其他可信的独立工具链，需自行确认兼容性。
+
+进入工程根目录依次执行 `edgeboard build`、`edgeboard deploy`、`edgeboard run`。快捷部署只在当前 SDK 的发布构建目录中查找可执行文件，不上传参数或模型。多个程序或调试版请显式传入文件路径。快捷运行依据当前目录上次成功部署的记录，切换板卡后请重新部署。SSH 地址和记录存放在 SDK 根目录下的 workspace.json，不保存密码，也不写入导出的 SDK。
+
 ## 安装命令行
 
 在 Linux 文件系统（例如 WSL 的 `~/workspace`）中保留本仓库。需要 Python 3.12+。以下命令从仓库根目录运行。
 
 ```bash
-./install.sh
+./install.sh --no-menu
 export PATH="$HOME/.local/bin:$PATH"
 edgeboard --help
 ```
 
-不带参数的安装脚本仅在 ~/.local/bin 创建指向本仓库的链接。加上 `--deps` 会通过 sudo apt-get 安装系统包。也可以直接执行 ./bin/edgeboard。取消安装时删除这个链接即可。SDK 保存在 ~/.local/share/edgeboard/sdks，可用 EDGEBOARD_HOME 更换存储根目录。
+不带参数的安装脚本在 ~/.local/bin 创建指向本仓库的链接并打开菜单。`--no-menu` 只安装链接，`--deps` 还会通过 sudo apt-get 安装系统包，这两种模式都不打开菜单。取消安装时删除这个链接即可。SDK 保存在 ~/.local/share/edgeboard/sdks，可用 EDGEBOARD_HOME 更换存储根目录。
 
 ## 路线 A · 从一块能编译的板卡生成 SDK
 

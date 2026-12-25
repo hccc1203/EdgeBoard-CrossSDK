@@ -16,6 +16,44 @@
 
 ## 第一次使用
 
+已安装 Ubuntu 24.04 和 Git？打开 Ubuntu 终端：
+
+```bash
+git clone https://github.com/hccc1203/EdgeBoard-CrossSDK.git
+cd EdgeBoard-CrossSDK
+./install.sh
+```
+
+```text
+╔════════════════════════════════════════╗
+║           EdgeBoard-CrossSDK           ║
+║        智能车交叉编译环境配置工具      ║
+╚════════════════════════════════════════╝
+
+  [1] 从零配置交叉编译环境
+  [2] 导入已有 SDK
+  [3] 导出当前 SDK
+  [4] 检查开发环境
+  [5] 创建智能车工程
+  [6] 管理板卡连接
+  [0] 退出
+```
+
+首次连板选 **1**，输入板卡 IP，按提示配置。已有可信的 SDK 包就选 **2** 导入，再选 **6** 保存板卡地址。选 **5** 新建工程并按回车编译。以后可运行 `edgeboard menu` 回到菜单。
+
+采用默认工程目录时，日常只需：
+
+```bash
+cd ~/workspace/MyCar
+edgeboard build
+edgeboard deploy
+edgeboard run
+```
+
+`deploy` 只上传当前工程唯一的 ARM64 发布程序。`run` 才会在同一板卡启动该目录上次成功部署的程序。若找不到命令，请执行 `export PATH="$HOME/.local/bin:$PATH"`。详见[菜单与快捷命令](docs/usage.md#中文菜单)。
+
+## 手动配置和已有工程
+
 | 你的情况 | 从这里开始 |
 | --- | --- |
 | 只有一台 Windows 电脑和一块板卡 | [安装 Ubuntu、连接板卡、下载工具链](docs/wsl.md) |

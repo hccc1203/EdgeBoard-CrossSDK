@@ -7,13 +7,14 @@ import subprocess
 import sys
 import tarfile
 
-from . import build, collect, drivers, operations, store
+from . import build, collect, drivers, operations, store, workspace
 
 
 def parser():
     cli = argparse.ArgumentParser(prog="edgeboard", description="EdgeBoard ARM64 交叉编译工具")
     cli.add_argument("--sdk", help="临时使用指定版本")
     actions = cli.add_subparsers(dest="action", required=True)
+    actions.add_parser("menu", help="打开中文交互菜单")
     sdk = actions.add_parser("sdk", help="管理本地 SDK").add_subparsers(dest="operation", required=True)
     create = sdk.add_parser("create")
     source = create.add_mutually_exclusive_group(required=True)
@@ -48,9 +49,10 @@ def parser():
     model.add_subparsers(required=True).add_parser("prepare").add_argument("directory", type=Path)
     for action in ("deploy", "run"):
         remote = actions.add_parser(action, help="仅上传指定产物" if action == "deploy" else "显式启动板端程序")
-        remote.add_argument("binary", type=Path if action == "deploy" else str)
-        remote.add_argument("--host", required=True)
-        remote.add_argument("--dir", default="edgeboard/build")
+        remote.add_argument("binary", nargs="?", type=Path if action == "deploy" else str,
+                            help="默认部署当前工程的唯一发布版程序，或运行上次部署的程序")
+        remote.add_argument("--host", help="user@host 或菜单中设置的默认板卡")
+        remote.add_argument("--dir", help="板端目录，默认 edgeboard/build")
     return cli
 
 
@@ -104,16 +106,21 @@ def doctor(args):
     build.probe(root)
 
 
-def main():
-    args = parser().parse_args()
+def main(argv=None):
+    if argv is None and len(sys.argv) == 1 and sys.stdin.isatty():
+        argv = ["menu"]
+    args = parser().parse_args(argv)
     try:
+        if args.action == "menu":
+            from .menu import show
+            return show(args.sdk)
         if args.action == "sdk":
             with collect.connection(getattr(args, "host", None)):
                 return manage(args)
         if args.action == "doctor":
             return doctor(args)
         if args.action == "run":
-            return operations.run(args.host, args.dir, args.binary)
+            return workspace.run(args.host or workspace.board(), args.binary, args.dir)
         root = store.selected(args.sdk)
         if args.action == "build":
             source = args.source.resolve()
@@ -127,8 +134,7 @@ def main():
         elif args.action == "model":
             operations.prepare(root, args.directory)
         elif args.action == "deploy":
-            with collect.connection(args.host):
-                operations.deploy(root, args.host, args.binary, args.dir)
+            workspace.deploy(root, args.host or workspace.board(), args.binary, args.dir or "edgeboard/build")
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError, tarfile.TarError) as exc:
         print(f"edgeboard: {exc}", file=sys.stderr)
         return 1
