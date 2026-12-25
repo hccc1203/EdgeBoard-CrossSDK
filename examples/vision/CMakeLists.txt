@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(vision LANGUAGES CXX)
+find_package(EdgeBoard CONFIG REQUIRED COMPONENTS OpenCV)
+add_executable(vision main.cpp)
+target_link_libraries(vision PRIVATE EdgeBoard::OpenCV)

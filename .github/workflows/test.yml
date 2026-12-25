@@ -1,0 +1,15 @@
+name: Linux ARM64 smoke test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config rsync g++-aarch64-linux-gnu qemu-user
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tests/cross_smoke.py

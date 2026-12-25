@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(components LANGUAGES CXX)
+find_package(EdgeBoard CONFIG REQUIRED COMPONENTS Serial PPNC ONNX OpenCV)
+add_executable(components main.cpp)
+target_compile_features(components PRIVATE cxx_std_17)
+target_link_libraries(components PRIVATE EdgeBoard::Serial EdgeBoard::PPNC EdgeBoard::ONNX EdgeBoard::OpenCV)
