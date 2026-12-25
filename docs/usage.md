@@ -19,7 +19,7 @@
 | 5 创建工程 | 默认创建 ~/workspace/MyCar，复制最小巡线模板和许可文件，有 SDK 时可立即编译。 |
 | 6 管理连接 | 设置、更换、测试或清除默认 SSH 地址。IPv4 默认使用 edgeboard 用户，也接受 user@host 或 ~/.ssh/config 别名。 |
 
-第 1 项依次在仓库根目录、~/Downloads、SDK 根目录下的 downloads 查找实测的 Linaro 压缩包。找不到时可选择从 Arm 尝试下载。菜单中的压缩包必须通过实测 SHA-256 校验。若下载地址失效，请按 [WSL 教程](wsl.md) 手动下载，粘贴完整文件路径或所在目录。其他版本的可信工具链可通过命令行 `sdk create --toolchain` 显式指定，需自行确认来源及兼容性。
+第 1 项依次在仓库根目录、~/Downloads、SDK 根目录下的 downloads 查找实测的 Linaro 压缩包。找不到时可选择自动下载，先试 HF Mirror，再试 Arm。两个来源使用相同的文件大小和 SHA-256 校验，只缓存校验通过的压缩包。若两者均失败，请按 [WSL 教程](wsl.md) 手动下载，粘贴完整文件路径或所在目录。其他版本的可信工具链可通过命令行 `sdk create --toolchain` 显式指定，需自行确认来源及兼容性。
 
 进入工程根目录依次执行 `edgeboard build`、`edgeboard deploy`、`edgeboard run`。快捷部署只在当前 SDK 的发布构建目录中查找可执行文件，不上传参数或模型。多个程序或调试版请显式传入文件路径。快捷运行依据当前目录上次成功部署的记录，切换板卡后请重新部署。SSH 地址和记录存放在 SDK 根目录下的 workspace.json，不保存密码，也不写入导出的 SDK。
 

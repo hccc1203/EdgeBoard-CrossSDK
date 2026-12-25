@@ -52,10 +52,26 @@ class MenuTests(unittest.TestCase):
         for payload, reason in [(b"<HTML>redirect", "网页"), (b"short", "大小不符"),
                                 (b"incorrect archive", "SHA-256")]:
             with self.subTest(reason=reason), patch.object(toolchain, "SIZE", 17), \
-                    patch("urllib.request.urlopen", return_value=BytesIO(payload)):
-                with self.assertRaisesRegex(ValueError, reason):
+                    patch("urllib.request.urlopen", side_effect=lambda *a, **kw: BytesIO(payload)), \
+                    redirect_stdout(StringIO()) as log:
+                with self.assertRaisesRegex(ValueError, "所有下载源"):
                     toolchain.download()
+                self.assertIn(reason, log.getvalue())
                 self.assertFalse((store.home() / "downloads" / toolchain.ARCHIVE).exists())
+
+    def test_download_source_priority_and_verified_fallback(self):
+        for first in (b"abc", b"<html>", b"bad", TimeoutError("timeout")):
+            responses = [first if isinstance(first, Exception) else BytesIO(first), BytesIO(b"abc")]
+            with self.subTest(first=first), patch.object(toolchain, "SIZE", 3), \
+                    patch.object(toolchain, "SHA256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"), \
+                    patch("urllib.request.urlopen", side_effect=responses) as fetch:
+                archive = toolchain.download()
+                self.assertEqual(archive.read_bytes(), b"abc")
+                expected = [toolchain.MIRROR]
+                if first != b"abc":
+                    expected.append(toolchain.ARM)
+                self.assertEqual([call.args[0] for call in fetch.call_args_list], expected)
+                archive.unlink()
 
     def test_manual_download_directory_retry(self):
         archive = self.tmp / toolchain.ARCHIVE

@@ -93,11 +93,11 @@ def select_tools():
         if found:
             print(f"已找到并校验工具链：{found}")
             return found
-        if confirm("未找到工具链，尝试从 Arm 下载 Linaro GCC 7.5 并校验？", True):
+        if confirm("未找到工具链，自动下载并校验 Linaro GCC 7.5（优先 HF Mirror，备用 Arm）？", True):
             return toolchain.download()
     except (OSError, ValueError) as error:
         print(f"自动获取工具链失败：{error}")
-    print(f"请从 {toolchain.FALLBACK} 获取：\n{toolchain.ARCHIVE}")
+    print(f"镜像直链：{toolchain.MIRROR}\nArm 官方归档：{toolchain.FALLBACK}\n文件名：{toolchain.ARCHIVE}")
     print("可粘贴完整文件路径或下载文件夹，无需解压。输入 0 返回。")
     while True:
         path = path_input("工具链路径（支持 Windows 路径）")

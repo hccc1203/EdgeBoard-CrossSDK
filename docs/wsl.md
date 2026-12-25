@@ -62,7 +62,7 @@ edgeboard doctor --host "$board"
 
 ## 4. 准备交叉工具链
 
-在 Windows 浏览器打开 [Arm 历史 Linaro 工具链](https://developer.arm.com/Downloads/-/Legacy%20Linaro%20GNU%20Toolchains)，找到 7.5-2019.12，下载以下 Linux x86_64 主机、AArch64 小端目标的压缩包。不要选 mingw32、aarch64_be 或 arm-linux-gnueabihf。
+菜单优先尝试 [HF Mirror 镜像直链](https://hf-mirror.com/csukuangfj/sherpa-ncnn-toolchains/resolve/main/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz)，下载或校验失败后自动尝试 Arm。手动下载可在 Windows 浏览器打开上述镜像，或到 [Arm 历史 Linaro 工具链](https://developer.arm.com/Downloads/-/Legacy%20Linaro%20GNU%20Toolchains) 找到 7.5-2019.12，下载以下 Linux x86_64 主机、AArch64 小端目标的压缩包。不要选 mingw32、aarch64_be 或 arm-linux-gnueabihf。
 
 ```text
 gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz
@@ -84,7 +84,7 @@ sha256sum "$toolchain"
 
 本项目实测包 SHA-256 为 `3b6465fb91564b54bbdf9578b4cc3aa198dd363f7a43820eab06ea2932c8e0bf`。该值只用于对比本次测试版本，文件来源和厂商校验信息请以下载页面为准。
 
-若菜单提示下载到了网页、文件大小或 SHA-256 不符，请保留当前输入框。用浏览器从本节的 Arm 官网下载对应文件（117,896,452 字节，约 112.4 MiB），无需解压。复制完整路径，例如 `C:\Users\你的用户名\Downloads\gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz`，粘贴到提示符后回车。虚拟机请先将文件复制进虚拟机，再粘贴 Linux 路径。不要填写报错中的临时路径，也不要改动校验值。
+若两个来源均失败，请保留当前输入框。用浏览器下载对应文件（117,896,452 字节，约 112.4 MiB），无需解压。复制完整路径，例如 `C:\Users\你的用户名\Downloads\gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu.tar.xz`，粘贴到提示符后回车。虚拟机请先将文件复制进虚拟机，再粘贴 Linux 路径。不要填写报错中的临时路径，也不要改动校验值。
 
 ## 5. 选择一种方式准备 SDK
 
