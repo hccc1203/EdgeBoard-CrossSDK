@@ -1,7 +1,10 @@
 """Create one relocatable SDK from a development board or a local mirror."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -24,8 +27,33 @@ def host(value):
     return value
 
 
+_control = ContextVar("ssh_options", default=())
+
+
+@contextmanager
+def connection(machine):
+    """Reuse one authenticated connection within a CLI operation only."""
+    if not machine:
+        yield
+        return
+    with tempfile.TemporaryDirectory(prefix="eb-", dir="/tmp") as folder:
+        socket = str(Path(folder) / "ssh")
+        token = _control.set(("-S", socket, "-o", "ControlMaster=auto", "-o", "ControlPersist=120"))
+        try:
+            yield
+        finally:
+            _control.reset(token)
+            if Path(socket).is_socket():
+                subprocess.run(["ssh", "-S", socket, "-O", "exit", host(machine)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def rsync_shell():
+    return ["-e", shlex.join(["ssh", *_control.get()])] if _control.get() else []
+
+
 def remote(machine, command, capture=True):
-    result = subprocess.run(["ssh", "-o", "ConnectTimeout=8", host(machine), command],
+    result = subprocess.run(["ssh", *_control.get(), "-o", "ConnectTimeout=8", host(machine), command],
                             check=True, text=True, stdout=subprocess.PIPE if capture else None)
     return result.stdout.strip() if capture else None
 
@@ -75,7 +103,7 @@ def sync(target, machine, snapshot, extra):
         if not re.fullmatch(r"/(?:opt|usr/local)/[\w./+-]+", path) or ".." in Path(path).parts:
             raise ValueError(f"附加路径必须在 /opt 或 /usr/local 下: {path}")
         paths.append(path.lstrip("/"))
-    cmd = ["rsync", "-rlptR", "--chmod=Du+rwx,Fu+rw", "--ignore-missing-args",
+    cmd = ["rsync", *rsync_shell(), "-rlptR", "--chmod=Du+rwx,Fu+rw", "--ignore-missing-args",
            "--exclude=*.pyc", "--exclude=__pycache__", "--exclude=python*/",
            "--exclude=*.key", "--exclude=*.pem", "--exclude=*.onnx", "--exclude=.git/"]
     # os-release is often an absolute symlink; retain its standard backing file.
@@ -148,6 +176,9 @@ def create(root, args):
     check_layout(sysroot)
     shutil.copytree(build.PROJECT / "cmake", root / "cmake")
     bundle_host(root)
+    if args.host:
+        from . import drivers
+        drivers.supplement(root, args.host, info)
     info["compiler"] = build.output(root, "aarch64-linux-gnu-g++", "-dumpfullversion")
     info["host"] = "x86_64-linux"
     components = {}

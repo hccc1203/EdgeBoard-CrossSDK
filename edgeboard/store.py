@@ -86,7 +86,10 @@ def inventory(root):
 
 def seal(root, info):
     data = dict(info, format=1, target="aarch64-linux-gnu", files=inventory(root))
-    (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2))
+    with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
+        pending = Path(tmp) / "manifest.json"
+        pending.write_text(json.dumps(data, sort_keys=True, indent=2))
+        pending.replace(root / "manifest.json")
 
 
 def verify(root):
@@ -112,7 +115,9 @@ def export(root, output):
         raise ValueError("输出文件不能放在 SDK 内")
     with output.open("xb") as stream:
         try:
-            with tarfile.open(fileobj=stream, mode="w:xz", preset=3) as tf:
+            compression = (dict(mode="w:gz", compresslevel=1)
+                           if output.name.endswith((".tar.gz", ".tgz")) else dict(mode="w:xz", preset=3))
+            with tarfile.open(fileobj=stream, **compression) as tf:
                 for p in sorted(root.rglob("*")):
                     info = tf.gettarinfo(str(p), p.relative_to(root).as_posix())
                     if info.islnk():

@@ -34,12 +34,26 @@ edgeboard sdk export w23.08.3
 ```
 
 生成 edgeboard-sdk-w23.08.3-linux-x86_64.tar.xz。打包前请检查本地采集的开发目录及相关文件的分发许可。不要把生成的 SDK 提交到公开仓库。
+如果更在意打包速度，可用 `edgeboard sdk export -o board.tar.gz`。导入时自动识别两种压缩格式。
 
 - `doctor --host` 不要求已有 SDK，在一次 SSH 会话内报告固件、GCC、glibc、各 .pc 模块和 OpenCV 配置位置。某些 OpenCV 安装仅提供 CMake 配置。
 - 已探测的一块 W23.08.3 赛事板提供 OpenCV 3.4.8、GLib 2.56.4、libserial 1.0.0、PPNC 2.0.0、ONNX Runtime 1.13.1。此时 `opencv4: no .pc` 正常。OpenCV 配置位于 /usr/local/share/OpenCV，后三个库分别位于 /usr/local/lib 下的 libserial、ppnc、onnx 子目录。CMake 和产物检查的搜索目录见 [library-dirs.txt](cmake/library-dirs.txt)。
 - `create` 用 SSH 和 rsync 只读采集板端开发目录，在本地重写绝对软链接。完整列表见 [collect.py](edgeboard/collect.py)。依赖放在 /opt 时可追加 `--include /opt/vendor/lib --include /opt/vendor/include`。非标准路径仍需在项目里指定查找方式。
 - 也可用 `--sysroot /path/to/mirror` 替换 `--host`，镜像应包含 lib、usr/include、usr/lib、usr/local 等板端目录。这种方式没有实机固件信息。
 - 同名 SDK 不覆盖。升级时换名创建，例如 w23.08.3-v2。归档含工具链、板端库、CMake 模块、Ninja、pkg-config、主机工具的部分运行库和文件清单。默认不收集板端用户目录。模型和业务源码另行提供。
+
+### PPNC 链接时报 libPVROCL.so not found 或 clGetPlatformIDs 未定义
+
+PPNC 2.0.0 的 pkg-config 描述没有列出全部驱动依赖。新版通过 SSH 创建 SDK 时会查询板端动态加载器，补采基础目录之外的运行库。已有 SDK 在原电脑执行以下命令即可，无需重新传输整个 sysroot。
+
+```bash
+edgeboard sdk repair --host "$board"
+edgeboard doctor --require ppnc
+edgeboard build examples/components
+edgeboard build ../RunACCM2025 -j 4
+```
+
+补采先核对本地清单、板端固件和 glibc，再把缺少的 ARM64 动态库按加载名称放入 SDK 的 sysroot/usr/lib，更新校验清单。此操作不修改板卡。多次执行只会补缺。若板端自身也缺库，请先检查原始镜像和运行环境。修复后重新导出供其他队员使用。
 
 ## 路线 B · 在另一台电脑离线编译
 

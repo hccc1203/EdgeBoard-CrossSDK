@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tarfile
 
-from . import build, collect, operations, store
+from . import build, collect, drivers, operations, store
 
 
 def parser():
@@ -23,6 +23,7 @@ def parser():
     create.add_argument("--name", default="w23.08.3", type=store.name)
     create.add_argument("--include", action="append", default=[], help="额外的板端开发目录，可重复")
     sdk.add_parser("list")
+    sdk.add_parser("repair", help="只补采 PPNC 缺失的运行库").add_argument("--host", required=True)
     sdk.add_parser("use").add_argument("name")
     remove = sdk.add_parser("remove")
     remove.add_argument("name")
@@ -65,6 +66,8 @@ def manage(args):
             def populate(root):
                 return store.unpack(args.archive, root)
         print("已安装并启用", store.install(populate, build.probe))
+    elif op == "repair":
+        drivers.repair(store.selected(args.sdk), args.host)
     elif op == "export":
         root = store.selected(args.name or args.sdk)
         output = args.output or Path(f"edgeboard-sdk-{root.name}-linux-x86_64.tar.xz")
@@ -92,6 +95,8 @@ def doctor(args):
     collect.check_layout(root / "sysroot")
     for pkg in args.require:
         print(pkg, build.output(root, "pkg-config", "--print-errors", "--modversion", pkg))
+    if "ppnc" in args.require:
+        drivers.check_ppnc(root)
     build.probe(root)
 
 
@@ -99,7 +104,8 @@ def main():
     args = parser().parse_args()
     try:
         if args.action == "sdk":
-            return manage(args)
+            with collect.connection(getattr(args, "host", None)):
+                return manage(args)
         if args.action == "doctor":
             return doctor(args)
         if args.action == "run":
@@ -114,7 +120,8 @@ def main():
         elif args.action == "model":
             operations.prepare(root, args.directory)
         elif args.action == "deploy":
-            operations.deploy(root, args.host, args.binary, args.dir)
+            with collect.connection(args.host):
+                operations.deploy(root, args.host, args.binary, args.dir)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError, tarfile.TarError) as exc:
         print(f"edgeboard: {exc}", file=sys.stderr)
         return 1

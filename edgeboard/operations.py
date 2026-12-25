@@ -49,7 +49,7 @@ def deploy(root, machine, artifact, directory):
         if meta.get(key) not in (None, "unknown", "local", info[key]):
             raise ValueError(f"板卡 {key} 与 SDK 不匹配: {info[key]} / {meta[key]}")
     collect.remote(machine, f"mkdir -p -- {directory}")
-    subprocess.run(["rsync", "-pt", "--", artifact, f"{machine}:{directory}/"], check=True)
+    subprocess.run(["rsync", *collect.rsync_shell(), "-pt", "--", artifact, f"{machine}:{directory}/"], check=True)
 
 
 def run(machine, directory, binary):

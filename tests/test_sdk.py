@@ -36,6 +36,17 @@ class SDKTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.relocate(self.sdk / "sysroot")
 
+    def test_gzip_roundtrip(self):
+        store.relocate(self.sdk / "sysroot")
+        store.seal(self.sdk, {"name": "board"})
+        archive = self.base / "board.tar.gz"
+        store.export(self.sdk, archive)
+        self.assertEqual(archive.read_bytes()[:2], b"\x1f\x8b")
+        dest = self.base / "fresh"
+        dest.mkdir()
+        store.unpack(archive, dest)
+        self.assertEqual((dest / "sysroot/lib/alias").read_bytes(), b"content")
+
     def test_bad_name(self):
         for name in ("../outside", ".", "", "-x", "/abs", "a/b"):
             with self.assertRaises(ValueError):
