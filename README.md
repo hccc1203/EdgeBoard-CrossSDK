@@ -2,7 +2,7 @@
 
 在 x86_64 Linux 上构建 EdgeBoard 的 ARM64 CMake 工程。第一台电脑从板卡采集开发环境，其他队员可以导入同一份 SDK，在断网时编译。
 
-**实验版**。首个适配目标为 Ubuntu 24.04（WSL2 或虚拟机）和赛事版 EdgeBoard W23.08.3（Ubuntu 18.04、GCC 7.5、glibc 2.27）。目前未通过该板卡实机验收。仓库包含工具代码和示例，不含交叉编译器、厂商库或模型。
+**实验版**。已在 x86_64 Ubuntu 24.04 WSL2 交叉编译，并在赛事版 EdgeBoard W23.08.3（Ubuntu 18.04、GCC 7.5、glibc 2.27）上通过基础验收。仓库包含工具代码和示例，不含交叉编译器、厂商库或模型。
 
 ## 安装命令行
 
@@ -100,6 +100,17 @@ target_link_libraries(icar PRIVATE EdgeBoard::OpenCV EdgeBoard::Serial
 
 ## 板端验收与 RunACCM2025
 
+2026-12-25 实机记录（工具 549d00d，应用 9bb8e7a）：
+
+| 检查 | 结果 |
+|---|---|
+| 交叉编译版 icar 的 `ldd -r` | 未报告缺库或未解析符号。PPNC、ONNX Runtime、libserial、OpenCV 和 /usr/lib/libPVROCL.so 均已解析 |
+| hello | 输出 Hello, EdgeBoard! |
+| vision | OpenCV 3.4.8，白色像素转灰度得到 255 |
+| components | 设备认证成功，ONNX Runtime 1.13.1，PPNCPredictor 类型大小 104 字节 |
+
+这次检查没有启动 icar，也没有加载比赛模型、采集相机图像或收发串口数据。PPNCPredictor 类型大小不能作为推理正确性的证据。
+
 部署和运行分开。先用不会控制车辆的 hello 验证，再用 vision 检查 OpenCV。
 
 ```bash
@@ -135,4 +146,4 @@ python3 -m unittest discover -s tests -v
 python3 tests/cross_smoke.py
 ```
 
-第一个命令验证管理流程、归档、rsync、模型错误处理和版本解析。第二个命令使用 Ubuntu 交叉工具链和模拟的 sysroot 布局验证 CMake 构建、ELF 检查和 QEMU 输出。厂商 SDK 仍需独立实机验证。离线验收应在第二台未安装交叉编译器的干净虚拟机断网执行路线 B，再将产物送到同一块板上运行。
+第一个命令验证管理流程、归档、rsync、模型错误处理和版本解析。第二个命令使用 Ubuntu 交叉工具链和模拟的 sysroot 布局验证 CMake 构建、ELF 检查和 QEMU 输出。已在同一 WSL2 实例的全新 SDK 目录离线导入并重编完整工程。独立虚拟机仍待验证，可在未安装交叉编译器的虚拟机断网执行路线 B。
